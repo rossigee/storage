@@ -64,7 +64,7 @@
                     domain="['|',('fs_audit_state','=','unchecked'),('fs_audit_state','=',False)]"
                 />
             </search>
-            <xpath expr="//search/group[@string='Group By']" position="inside">
+            <xpath expr="//group[filter[@name='creation_month']]" position="inside">
                 <filter
                     name="group_fs_audit_state"
                     string="Storage Audit State"
