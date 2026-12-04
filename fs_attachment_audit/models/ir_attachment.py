@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import logging
+import os
 
 from odoo import api, fields, models
 
@@ -23,6 +24,7 @@ class IrAttachment(models.Model):
         copy=False,
         index=True,
         readonly=True,
+        help="Result of the last storage audit of the underlying file.",
     )
     fs_audit_last_check = fields.Datetime(
         string="Storage Audit Last Check",
@@ -34,15 +36,6 @@ class IrAttachment(models.Model):
         copy=False,
         readonly=True,
     )
-
-    def _fs_audit_reset(self):
-        self.write(
-            {
-                "fs_audit_state": "unchecked",
-                "fs_audit_last_check": False,
-                "fs_audit_message": False,
-            }
-        )
 
     def _fs_audit_set_result(self, state, message=False):
         self.write(
@@ -63,35 +56,38 @@ class IrAttachment(models.Model):
         if not fname:
             # db-stored or no binary; nothing to verify on external storage
             return "ok", "No store_fname (db/no file)"
-
-        # fs_attachment-managed storage (fname like "<code>://...")
-        if self._is_file_from_a_storage(fname):
-            try:
-                fs, _storage_code, path = self._fs_parse_store_fname(fname)
-            except Exception as err:
-                return "error", f"{type(err).__name__}: {err}"
-            try:
-                exists = fs.exists(path)
-            except Exception as err:
-                return "error", f"{type(err).__name__}: {err}"
-            if exists:
-                return "ok", False
-            return "missing", f"Missing object: {fname}"
-
+        storage_code, separator, path = fname.partition("://")
+        if separator:
+            # fs_attachment-managed storage (fname like "<code>://...")
+            return self._fs_audit_check_storage(storage_code, path, fname)
         # Local filestore (non-fs). Best-effort check.
         try:
             full_path = self._full_path(fname)
         except Exception as err:
             return "error", f"{type(err).__name__}: {err}"
-        try:
-            import os
+        if os.path.exists(full_path):
+            return "ok", False
+        return "missing", f"Missing filestore file: {fname}"
 
-            exists = os.path.exists(full_path)
+    def _fs_audit_check_storage(self, storage_code, path, fname):
+        """Check a file held by an ``fs.storage``.
+
+        The storage is looked up from the ``store_fname`` scheme instead of
+        relying on ``_is_file_from_a_storage()``: the latter ignores disabled
+        storages, which would make the audit look for the object in the local
+        filestore and report a false "missing".
+        """
+        storage = self.env["fs.storage"].sudo().get_by_code(storage_code)
+        if not storage:
+            return "error", f"Unknown storage code: {storage_code}"
+        try:
+            fs, _storage, fs_path = self._fs_parse_store_fname(fname)
+            exists = fs.exists(fs_path)
         except Exception as err:
             return "error", f"{type(err).__name__}: {err}"
         if exists:
             return "ok", False
-        return "missing", f"Missing filestore file: {fname}"
+        return "missing", f"Missing object: {fname}"
 
     def action_audit_fs_storage(self):
         """Audit selected attachments and store result on each record."""
@@ -110,14 +106,16 @@ class IrAttachment(models.Model):
 
     @api.model
     def cron_audit_fs_storage(self, domain=None, limit=500):
-        """Cron-friendly audit for unchecked/broken attachments."""
-        domain = list(domain or [])
+        """Audit the attachments that have not been checked (or failed).
+
+        Called by the "FS Attachment: Audit Storage" scheduled action.
+        """
         base_domain = [
             ("store_fname", "!=", False),
             "|",
             ("fs_audit_state", "=", "unchecked"),
             ("fs_audit_state", "=", False),
         ]
-        attachments = self.search(base_domain + domain, limit=limit)
+        attachments = self.search(base_domain + list(domain or []), limit=limit)
         attachments.action_audit_fs_storage()
         return True
