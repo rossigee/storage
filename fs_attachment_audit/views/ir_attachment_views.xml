@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_attachment_tree_fs_audit" model="ir.ui.view">
+        <field name="name">ir.attachment.tree.fs.audit</field>
+        <field name="model">ir.attachment</field>
+        <field name="inherit_id" ref="base.view_attachment_tree"/>
+        <field name="arch" type="xml">
+            <field name="create_date" position="after">
+                <field name="fs_storage_id" optional="hide"/>
+                <field name="fs_audit_state" optional="show"/>
+                <field name="fs_audit_last_check" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_attachment_form_fs_audit" model="ir.ui.view">
+        <field name="name">ir.attachment.form.fs.audit</field>
+        <field name="model">ir.attachment</field>
+        <field name="inherit_id" ref="base.view_attachment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/group" position="inside">
+                <group string="Storage Audit">
+                    <field name="fs_storage_id" readonly="1"/>
+                    <field name="store_fname" readonly="1"/>
+                    <field name="fs_audit_state" readonly="1"/>
+                    <field name="fs_audit_last_check" readonly="1"/>
+                    <field name="fs_audit_message" readonly="1"/>
+                </group>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <header>
+                    <button name="action_audit_fs_storage" type="object" string="Audit Storage" class="btn-secondary"/>
+                </header>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_attachment_search_fs_audit" model="ir.ui.view">
+        <field name="name">ir.attachment.search.fs.audit</field>
+        <field name="model">ir.attachment</field>
+        <field name="inherit_id" ref="base.view_attachment_search"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <separator/>
+                <filter name="fs_audit_missing" string="Storage Missing" domain="[('fs_audit_state','=','missing')]"/>
+                <filter name="fs_audit_error" string="Storage Audit Error" domain="[('fs_audit_state','=','error')]"/>
+                <filter name="fs_audit_unchecked" string="Storage Unchecked" domain="[('fs_audit_state','in',['unchecked', False])]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_fs_audit_state" string="Storage Audit State" context="{'group_by':'fs_audit_state'}"/>
+                    <filter name="group_fs_storage" string="Filesystem Storage" context="{'group_by':'fs_storage_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>
