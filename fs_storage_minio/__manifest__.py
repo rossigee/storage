@@ -4,7 +4,7 @@
 {
     "name": "FS Storage MinIO",
     "summary": """MinIO filesystem backend for fs_storage (official minio SDK)""",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "license": "LGPL-3",
     "author": "Ross Golder,Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/storage",

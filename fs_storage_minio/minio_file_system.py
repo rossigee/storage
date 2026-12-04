@@ -121,6 +121,17 @@ class MinioFile(tempfile.SpooledTemporaryFile):
         finally:
             super().close()
 
+    def __exit__(self, exc_type, exc_value, traceback):
+        # tempfile.SpooledTemporaryFile.__exit__ closes the underlying spool
+        # file directly. It never calls this class's close(), so the object
+        # was never uploaded: every write through the documented
+        # "with fs.open(path, "wb") as f:" pattern was silently dropped and
+        # the attachment it belonged to ended up empty on disk. Route the
+        # exit through close() so the upload happens, and let a failed
+        # upload surface instead of losing the data.
+        self.close()
+        return False
+
 
 class MinioFileSystem(AbstractFileSystem):
     """A MinIO filesystem backed by the official minio Python SDK.
