@@ -202,6 +202,29 @@ class TestWrite(unittest.TestCase):
         self.assertEqual(uploaded["length"], len(payload))
         self.assertEqual(uploaded["body"], payload)
 
+    def test_leaving_the_with_block_uploads_the_object(self):
+        # tempfile.SpooledTemporaryFile.__exit__ closes the spool file
+        # directly and never calls close(), so the upload was skipped and
+        # the object was lost.
+        fs = _fake_fs()
+        uploaded = {}
+
+        def put_object(bucket, key, data, length, **kwargs):
+            uploaded["body"] = data.read()
+            uploaded["length"] = length
+
+        fs.client.put_object.side_effect = put_object
+        with MinioFile(fs, "bucket/doc.pdf") as f:
+            f.write(b"%PDF-1.4")
+        self.assertEqual(uploaded["length"], 8)
+        self.assertEqual(uploaded["body"], b"%PDF-1.4")
+
+    def test_a_failed_upload_is_raised_on_exit(self):
+        fs = _fake_fs()
+        fs.client.put_object.side_effect = _s3_error("AccessDenied")
+        with self.assertRaises(S3Error), MinioFile(fs, "bucket/doc.pdf") as f:
+            f.write(b"%PDF")
+
 
 if __name__ == "__main__":
     unittest.main()
