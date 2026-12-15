@@ -129,7 +129,10 @@ class TestStream(HttpCaseWithUserDemo):
             headers={},
             assert_status_code=200,
             assert_headers={
-                "Content-Type": "text/csv; charset=utf-8",
+                # Odoo 19 ignores the mimetype query parameter (content_common
+                # forces mimetype=None): the attachment's stored mimetype wins,
+                # only the filename is overridden.
+                "Content-Type": "text/plain; charset=utf-8",
                 "Content-Disposition": "inline; filename=test2.txt",
             },
             assert_content=self.content,
