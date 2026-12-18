@@ -5,8 +5,9 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 try:
-    # Odoo's test loader resolves addons by their dotted path
-    from odoo.addons.fs_storage_minio import minio_file_system as _mfs
+    # Odoo's test loader runs the addon as a package, so a relative import
+    # resolves to the same module object.
+    from .. import minio_file_system as _mfs
 except ImportError:
     # ...and standalone unittest discover runs from the addon root
     from fs_storage_minio import minio_file_system as _mfs
@@ -17,8 +18,8 @@ MinioFileSystem = _mfs.MinioFileSystem
 Minio = _mfs.Minio
 
 try:
-    # Odoo's test loader resolves addons by their dotted path
-    from odoo.addons.fs_storage_minio.minio_file_system import MinioFileSystem
+    # Odoo's test loader runs the addon as a package
+    from ..minio_file_system import MinioFileSystem
 except ImportError:
     # ...and standalone `unittest discover` runs from the addon root
     from fs_storage_minio.minio_file_system import MinioFileSystem

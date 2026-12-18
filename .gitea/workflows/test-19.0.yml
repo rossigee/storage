@@ -3,11 +3,11 @@ name: Test 19.0
 on:
   push:
     branches:
-      - '19.0'
-      - 'upgrade/19.0-*'
+      - "19.0"
+      - "upgrade/19.0-*"
   pull_request:
     branches:
-      - '19.0'
+      - "19.0"
   workflow_dispatch:
 
 jobs:
@@ -26,128 +26,126 @@ jobs:
         # service id when an auto-created per-job network is used instead.
         cmd: ["postgres", "-c", "port=${{ github.run_id }}"]
         options: >-
-          --health-cmd "pg_isready -U odoo -p ${{ github.run_id }}"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-cmd "pg_isready -U odoo -p ${{ github.run_id }}" --health-interval
+          10s --health-timeout 5s --health-retries 5
 
     env:
       ODOO_MODULES: "fs_attachment,fs_attachment_environment,fs_attachment_s3,fs_attachment_s3_environment,fs_folder,fs_storage,fs_storage_environment"
       ODOO_TEST_TAGS: "/fs_attachment,/fs_attachment_environment,/fs_attachment_s3,/fs_attachment_s3_environment,/fs_folder,/fs_storage,/fs_storage_environment"
 
     steps:
-    - name: Checkout module repository
-      uses: actions/checkout@v7
-      with:
-        path: module-repo
+      - name: Checkout module repository
+        uses: actions/checkout@v7
+        with:
+          path: module-repo
 
-    - name: Fetch Odoo 19.0 source
-      # The branch name is the Odoo series. Anything else and the suite runs
-      # against the wrong Odoo, which is how a module can look tested and be
-      # broken: test-18.0.yml was copied from test.yml, and its postgres
-      # service and Odoo clone both have to follow it.
-      run: git clone --depth 1 --branch 19.0 https://github.com/odoo/odoo.git odoo
+      - name: Fetch Odoo 19.0 source
+        # The branch name is the Odoo series. Anything else and the suite runs
+        # against the wrong Odoo, which is how a module can look tested and be
+        # broken: test-18.0.yml was copied from test.yml, and its postgres
+        # service and Odoo clone both have to follow it.
+        run: git clone --depth 1 --branch 19.0 https://github.com/odoo/odoo.git odoo
 
-    - name: Fetch dependency addons
-      # fs_storage_environment depends on OCA server_environment.
-      run: |
-        set -eu
-        mkdir -p dependencies
-        curl -fsSL https://github.com/OCA/server-env/archive/19.0.zip -o /tmp/server-env.zip
-        unzip -q /tmp/server-env.zip -d dependencies
-        ls dependencies
+      - name: Fetch dependency addons
+        # fs_storage_environment depends on OCA server_environment.
+        run: |
+          set -eu
+          mkdir -p dependencies
+          curl -fsSL https://github.com/OCA/server-env/archive/19.0.zip -o /tmp/server-env.zip
+          unzip -q /tmp/server-env.zip -d dependencies
+          ls dependencies
 
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.12'
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
-    - name: Install system dependencies
-      run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq \
-          libxml2-dev libxslt1-dev libldap2-dev libsasl2-dev \
-          libjpeg-dev libpq-dev libffi-dev libssl-dev postgresql-client
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            libxml2-dev libxslt1-dev libldap2-dev libsasl2-dev \
+            libjpeg-dev libpq-dev libffi-dev libssl-dev postgresql-client
 
-    - name: Install Odoo 19.0 Python dependencies
-      run: |
-        python3 -m pip install --upgrade pip wheel setuptools
-        python3 -m pip install -r odoo/requirements.txt
+      - name: Install Odoo 19.0 Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip wheel setuptools
+          python3 -m pip install -r odoo/requirements.txt
 
-    - name: Stage modules under test
-      run: |
-        python3 -I - <<'PY'
-        import os, shutil, sys
-        base = os.environ['GITHUB_WORKSPACE']
-        roots = [os.path.join(base, 'module-repo')] + [os.path.join(base, p) for p in []]
-        stage = os.path.join(base, 'addons-under-test')
-        os.makedirs(stage, exist_ok=True)
-        for module in os.environ['ODOO_MODULES'].split(','):
-            found = [os.path.join(r, module) for r in roots if os.path.isdir(os.path.join(r, module))]
-            if len(found) != 1:
-                print('module ' + module + ' found ' + str(len(found)) + ' times, expected 1')
-                sys.exit(1)
-            os.symlink(found[0], os.path.join(stage, module))
-        print('staged: ' + ', '.join(sorted(os.listdir(stage))))
-        PY
+      - name: Stage modules under test
+        run: |
+          python3 -I - <<'PY'
+          import os, shutil, sys
+          base = os.environ['GITHUB_WORKSPACE']
+          roots = [os.path.join(base, 'module-repo')] + [os.path.join(base, p) for p in []]
+          stage = os.path.join(base, 'addons-under-test')
+          os.makedirs(stage, exist_ok=True)
+          for module in os.environ['ODOO_MODULES'].split(','):
+              found = [os.path.join(r, module) for r in roots if os.path.isdir(os.path.join(r, module))]
+              if len(found) != 1:
+                  print('module ' + module + ' found ' + str(len(found)) + ' times, expected 1')
+                  sys.exit(1)
+              os.symlink(found[0], os.path.join(stage, module))
+          print('staged: ' + ', '.join(sorted(os.listdir(stage))))
+          PY
 
-    - name: Validate manifests and XML
-      run: |
-        python3 -I - <<'PY'
-        import ast, os, sys
-        import xml.etree.ElementTree as ET
-        stage = os.path.join(os.environ['GITHUB_WORKSPACE'], 'addons-under-test')
-        errors = []
-        for module in sorted(os.listdir(stage)):
-            man = os.path.join(stage, module, '__manifest__.py')
-            with open(man, encoding='utf-8') as fh:
-                manifest = ast.literal_eval(fh.read())
-            if not str(manifest.get('version', '')).startswith('19.0'):
-                errors.append(man + ': version ' + str(manifest.get('version')) + ' is not 19.0')
-            for dirpath, _dirs, files in os.walk(os.path.join(stage, module)):
-                for name in files:
-                    if name.endswith('.xml'):
-                        path = os.path.join(dirpath, name)
-                        try:
-                            ET.parse(path)
-                        except ET.ParseError as exc:
-                            errors.append(path + ': ' + str(exc))
-        if errors:
-            print('\n'.join(errors))
-            sys.exit(1)
-        print('Manifests and XML valid')
-        PY
+      - name: Validate manifests and XML
+        run: |
+          python3 -I - <<'PY'
+          import ast, os, sys
+          import xml.etree.ElementTree as ET
+          stage = os.path.join(os.environ['GITHUB_WORKSPACE'], 'addons-under-test')
+          errors = []
+          for module in sorted(os.listdir(stage)):
+              man = os.path.join(stage, module, '__manifest__.py')
+              with open(man, encoding='utf-8') as fh:
+                  manifest = ast.literal_eval(fh.read())
+              if not str(manifest.get('version', '')).startswith('19.0'):
+                  errors.append(man + ': version ' + str(manifest.get('version')) + ' is not 19.0')
+              for dirpath, _dirs, files in os.walk(os.path.join(stage, module)):
+                  for name in files:
+                      if name.endswith('.xml'):
+                          path = os.path.join(dirpath, name)
+                          try:
+                              ET.parse(path)
+                          except ET.ParseError as exc:
+                              errors.append(path + ': ' + str(exc))
+          if errors:
+              print('\n'.join(errors))
+              sys.exit(1)
+          print('Manifests and XML valid')
+          PY
 
-    - name: Install declared Python dependencies
-      run: |
-        python3 -I - <<'PY' > /tmp/external-deps.txt
-        import ast, os
-        stage = os.path.join(os.environ['GITHUB_WORKSPACE'], 'addons-under-test')
-        packages = set()
-        for module in os.listdir(stage):
-            with open(os.path.join(stage, module, '__manifest__.py'), encoding='utf-8') as fh:
-                manifest = ast.literal_eval(fh.read())
-            packages.update(manifest.get('external_dependencies', {}).get('python', []))
-        for package in sorted(packages):
-            print(package)
-        PY
-        cat /tmp/external-deps.txt
-        if [ -s /tmp/external-deps.txt ]; then
-          python -m pip install -r /tmp/external-deps.txt
-        fi
+      - name: Install declared Python dependencies
+        run: |
+          python3 -I - <<'PY' > /tmp/external-deps.txt
+          import ast, os
+          stage = os.path.join(os.environ['GITHUB_WORKSPACE'], 'addons-under-test')
+          packages = set()
+          for module in os.listdir(stage):
+              with open(os.path.join(stage, module, '__manifest__.py'), encoding='utf-8') as fh:
+                  manifest = ast.literal_eval(fh.read())
+              packages.update(manifest.get('external_dependencies', {}).get('python', []))
+          for package in sorted(packages):
+              print(package)
+          PY
+          cat /tmp/external-deps.txt
+          if [ -s /tmp/external-deps.txt ]; then
+            python -m pip install -r /tmp/external-deps.txt
+          fi
 
-    - name: Install dependency addons' Python dependencies
-      # The fsspec requirements carry version specs, which Odoo can only
-      # parse when 'packaging' is importable.
-      run: python -m pip install packaging
+      - name: Install dependency addons' Python dependencies
+        # The fsspec requirements carry version specs, which Odoo can only
+        # parse when 'packaging' is importable.
+        run: python -m pip install packaging
 
-    - name: Install and test Odoo modules
-      run: |
-        ADDONS="odoo/addons,$GITHUB_WORKSPACE/addons-under-test,$GITHUB_WORKSPACE/dependencies/server-env-19.0"
-        python3 odoo/odoo-bin \
-          -d odoo_test \
-          -i "$ODOO_MODULES" \
-          --addons-path="$ADDONS" \
-          --db_host=localhost --db_port=${{ github.run_id }} --db_user=odoo --db_password=odoo \
-          --test-enable --test-tags="$ODOO_TEST_TAGS" \
-          --without-demo=all --stop-after-init --log-level=test
+      - name: Install and test Odoo modules
+        run: |
+          ADDONS="odoo/addons,$GITHUB_WORKSPACE/addons-under-test,$GITHUB_WORKSPACE/dependencies/server-env-19.0"
+          python3 odoo/odoo-bin \
+            -d odoo_test \
+            -i "$ODOO_MODULES" \
+            --addons-path="$ADDONS" \
+            --db_host=localhost --db_port=${{ github.run_id }} --db_user=odoo --db_password=odoo \
+            --test-enable --test-tags="$ODOO_TEST_TAGS" \
+            --without-demo=all --stop-after-init --log-level=test

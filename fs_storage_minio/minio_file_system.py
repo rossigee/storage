@@ -3,12 +3,9 @@
 
 import io
 import logging
-from datetime import timedelta
 
-import fsspec
 from fsspec.registry import register_implementation
 from fsspec.spec import AbstractFileSystem
-from fsspec.utils import infer_storage_options
 
 _logger = logging.getLogger(__name__)
 
@@ -61,7 +58,7 @@ class MinioFile(io.BytesIO):
         """Flush data to MinIO on close if in write mode."""
         if "w" in self.mode or "a" in self.mode:
             self._flush_to_minio()
-        super().close()
+        return super().close()
 
     def _flush_to_minio(self):
         """Flush buffered data to MinIO."""
@@ -80,7 +77,7 @@ class MinioFile(io.BytesIO):
                 length=len(data),
                 metadata=extra_args,
             )
-        except S3Error as e:
+        except S3Error:
             _logger.exception(f"Error writing file {self.path} to MinIO")
             raise
 
@@ -141,7 +138,7 @@ class MinioFileSystem(AbstractFileSystem):
                 secure=secure,
                 region=self.region,
             )
-        except Exception as e:
+        except Exception:
             _logger.exception("Error initializing MinIO client")
             raise
 
@@ -234,9 +231,9 @@ class MinioFileSystem(AbstractFileSystem):
             }
         except S3Error as e:
             if e.code == "NoSuchKey":
-                raise FileNotFoundError(f"{path} not found")
+                raise FileNotFoundError(f"{path} not found") from e
             elif e.code == "NoSuchBucket":
-                raise FileNotFoundError(f"Bucket {bucket} not found")
+                raise FileNotFoundError(f"Bucket {bucket} not found") from e
             raise
 
     def exists(self, path, **kwargs):
@@ -324,7 +321,7 @@ class MinioFileSystem(AbstractFileSystem):
             return
         try:
             self.client.put_object(bucket, key, io.BytesIO(b""), length=0)
-        except S3Error as e:
+        except S3Error:
             raise
 
     def mv(self, path1, path2, **kwargs):
@@ -336,7 +333,7 @@ class MinioFileSystem(AbstractFileSystem):
             copy_source = CopySource(bucket1, key1)
             self.client.copy_object(bucket2, key2, copy_source)
             self.client.remove_object(bucket1, key1)
-        except S3Error as e:
+        except S3Error:
             _logger.exception(f"Error moving {path1} to {path2}")
             raise
 
@@ -352,7 +349,7 @@ class MinioFileSystem(AbstractFileSystem):
             return stat.etag
         except S3Error as e:
             if e.code == "NoSuchKey":
-                raise FileNotFoundError(f"{path} not found")
+                raise FileNotFoundError(f"{path} not found") from e
             raise
 
     def size(self, path):
@@ -363,7 +360,7 @@ class MinioFileSystem(AbstractFileSystem):
             return stat.size
         except S3Error as e:
             if e.code == "NoSuchKey":
-                raise FileNotFoundError(f"{path} not found")
+                raise FileNotFoundError(f"{path} not found") from e
             raise
 
 
