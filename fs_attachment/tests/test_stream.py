@@ -96,6 +96,17 @@ class TestStream(HttpCaseWithUserDemo):
             self.assertEqual(res.content, assert_content, "Wong content")
         return res
 
+    def test_to_http_stream(self):
+        from ..fs_stream import FsStream
+
+        stream = self.attachment_binary._to_http_stream()
+        self.assertIsInstance(stream, FsStream)
+        self.assertEqual(stream.mimetype, "text/plain")
+
+        stream = self.attachment_image._to_http_stream()
+        self.assertIsInstance(stream, FsStream)
+        self.assertEqual(stream.mimetype, "image/png")
+
     def test_content_url(self):
         self.authenticate("admin", "admin")
         url = f"/web/content/{self.attachment_binary.id}"
@@ -118,7 +129,10 @@ class TestStream(HttpCaseWithUserDemo):
             headers={},
             assert_status_code=200,
             assert_headers={
-                "Content-Type": "text/csv; charset=utf-8",
+                # Odoo 19 ignores the mimetype query parameter (content_common
+                # forces mimetype=None): the attachment's stored mimetype wins,
+                # only the filename is overridden.
+                "Content-Type": "text/plain; charset=utf-8",
                 "Content-Disposition": "inline; filename=test2.txt",
             },
             assert_content=self.content,
@@ -239,4 +253,53 @@ class TestStream(HttpCaseWithUserDemo):
                 "Content-Disposition": "inline; filename=tes_t.png",
             },
             assert_content=self.image,
+        )
+
+    def _create_attachment_without_extension(self):
+        return (
+            self.env["ir.attachment"]
+            .with_context(storage_location=self.temp_backend.code)
+            .create({"name": "report", "raw": self.content})
+        )
+
+    def test_content_url_name_without_extension(self):
+        """The extension is guessed from the mimetype for fs streams."""
+        attachment = self._create_attachment_without_extension()
+        self.assertEqual(attachment.mimetype, "text/plain")
+        self.authenticate("admin", "admin")
+        self.assertDownload(
+            f"/web/content/{attachment.id}",
+            headers={},
+            assert_status_code=200,
+            assert_headers={"Content-Disposition": "inline; filename=report.txt"},
+            assert_content=self.content,
+        )
+
+    def test_content_url_without_mimetype(self):
+        """An fs attachment without mimetype can still be downloaded.
+
+        The mimetype can be empty for attachments written outside the ORM
+        (imports, migrations). As in core, it falls back to the default
+        mimetype instead of crashing.
+        """
+        attachment = self._create_attachment_without_extension()
+        attachment.flush_recordset()
+        self.env.cr.execute(
+            "UPDATE ir_attachment SET mimetype = NULL WHERE id = %s", (attachment.id,)
+        )
+        attachment.invalidate_recordset(["mimetype"])
+        stream = self.env["ir.binary"]._get_stream_from(attachment)
+        self.assertEqual(stream.type, "fs")
+        self.assertEqual(stream.mimetype, "application/octet-stream")
+        self.assertEqual(stream.download_name, "report")
+        self.authenticate("admin", "admin")
+        self.assertDownload(
+            f"/web/content/{attachment.id}",
+            headers={},
+            assert_status_code=200,
+            assert_headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Disposition": "inline; filename=report",
+            },
+            assert_content=self.content,
         )

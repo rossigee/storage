@@ -66,7 +66,11 @@ class FsStorage(models.Model):
         "* images mimetypes (image/png, image/jpeg, ...) below 50KB are stored "
         "in database\n"
         "* application/javascript are stored in database whatever their size \n"
-        "* text/css are stored in database whatever their size",
+        "* text/css are stored in database whatever their size\n"
+        "The rules can also be grouped by rule name: 'mimetype-size' for the "
+        "mimetype rules above and 'field-size' with '<model>.<field>' keys (e.g. "
+        "'ir.ui.menu.web_icon_data') to force the storage in database of the "
+        "attachments of a specific binary field, whatever their mimetype.",
         default=lambda self: self._default_force_db_for_default_attachment_rules,
     )
     use_filename_obfuscation = fields.Boolean(
@@ -88,23 +92,6 @@ class FsStorage(models.Model):
             raise ValidationError(
                 self.env._("Only one storage can be used as default for attachments")
             )
-
-    @property
-    def _server_env_fields(self):
-        env_fields = super()._server_env_fields
-        env_fields.update(
-            {
-                "optimizes_directory_path": {},
-                "autovacuum_gc": {},
-                "base_url": {},
-                "is_directory_path_in_url": {},
-                "use_x_sendfile_to_serve_internal_url": {},
-                "use_as_default_for_attachments": {},
-                "force_db_for_default_attachment_rules": {},
-                "use_filename_obfuscation": {},
-            }
-        )
-        return env_fields
 
     @property
     def _default_force_db_for_default_attachment_rules(self) -> str:
@@ -172,7 +159,7 @@ class FsStorage(models.Model):
                     )
                 )
             try:
-                const_eval(rec.force_db_for_default_attachment_rules)
+                rules = const_eval(rec.force_db_for_default_attachment_rules)
             except (SyntaxError, TypeError, ValueError) as e:
                 raise ValidationError(
                     self.env._(
@@ -180,6 +167,32 @@ class FsStorage(models.Model):
                         "python dict."
                     )
                 ) from e
+            if not isinstance(rules, dict):
+                raise ValidationError(
+                    self.env._(
+                        "The force_db_for_default_attachment_rules is not a valid "
+                        "python dict."
+                    )
+                )
+            for rule_name in ("mimetype-size", "field-size"):
+                if not isinstance(rules.get(rule_name, {}), dict):
+                    raise ValidationError(
+                        self.env._(
+                            "The '%(rule_name)s' rules of "
+                            "force_db_for_default_attachment_rules must be a dict.",
+                            rule_name=rule_name,
+                        )
+                    )
+            for field_key in rules.get("field-size", {}):
+                if "." not in field_key:
+                    raise ValidationError(
+                        self.env._(
+                            "The 'field-size' key '%(key)s' of "
+                            "force_db_for_default_attachment_rules must be a "
+                            "'<model>.<field>' pair.",
+                            key=field_key,
+                        )
+                    )
 
     @api.model
     @tools.ormcache()

@@ -54,6 +54,9 @@ msgstr "创建于"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_fs_file_gc__display_name
+#: model:ir.model.fields,field_description:fs_attachment.field_fs_storage__display_name
+#: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__display_name
+#: model:ir.model.fields,field_description:fs_attachment.field_ir_binary__display_name
 msgid "Display Name"
 msgstr "显示名称"
 
@@ -64,7 +67,6 @@ msgstr "文件系统存储"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__fs_filename
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__fs_filename
 msgid "File Name into the filesystem storage"
 msgstr "文件系统存储中的文件名"
 
@@ -75,25 +77,21 @@ msgstr "控制器的文件流辅助模型"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__fs_storage_id
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__fs_storage_id
 msgid "Filesystem Storage"
 msgstr "文件系统存储"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__fs_storage_code
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__fs_storage_code
 msgid "Filesystem Storage Code"
 msgstr "文件系统存储代码"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__fs_url
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__fs_url
 msgid "Filesystem URL"
 msgstr "文件系统URL"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__fs_url_path
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__fs_url_path
 msgid "Filesystem URL Path"
 msgstr "文件系统URL路径"
 
@@ -109,6 +107,9 @@ msgstr "强制数据库用于默认附件规则"
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_fs_file_gc__id
+#: model:ir.model.fields,field_description:fs_attachment.field_fs_storage__id
+#: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__id
+#: model:ir.model.fields,field_description:fs_attachment.field_ir_binary__id
 msgid "ID"
 msgstr "ID"
 
@@ -176,7 +177,6 @@ msgstr "如果选中，此存储将被用于存放所有附件 "
 
 #. module: fs_attachment
 #: model:ir.model.fields,field_description:fs_attachment.field_ir_attachment__internal_url
-#: model:ir.model.fields,field_description:fs_attachment.field_product_document__internal_url
 msgid "Internal URL"
 msgstr "内部URL"
 
@@ -231,26 +231,49 @@ msgstr "存储的文件名"
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__fs_storage_code
-#: model:ir.model.fields,help:fs_attachment.field_product_document__fs_storage_code
 msgid ""
 "Technical code used to identify the storage backend into the code.This code "
 "must be unique. This code is used for example to define the storage backend "
-"to store the attachments via the configuration parameter 'ir_attachment."
-"storage.force.database' when the module 'fs_attachment' is installed."
+"to store the attachments via the configuration parameter "
+"'ir_attachment.storage.force.database' when the module 'fs_attachment' is "
+"installed."
 msgstr ""
 "用于在代码中标识存储后端的技术代码。此代码必须唯一。\n"
-"例如，当安装模块'fs_attachment'时，此代码用于通过配置参数'ir_attachment."
-"storage.force.database'定义存储附件的存储后端。"
+"例如，当安装模块'fs_attachment'时，此代码用于通过配置参"
+"数'ir_attachment.storage.force.database'定义存储附件的存储后端。"
+
+#. module: fs_attachment
+#. odoo-python
+#: code:addons/fs_attachment/models/fs_storage.py:0
+msgid ""
+"The '%(rule_name)s' rules of force_db_for_default_attachment_rules must be a "
+"dict."
+msgstr ""
+
+#. module: fs_attachment
+#. odoo-python
+#: code:addons/fs_attachment/models/fs_storage.py:0
+msgid ""
+"The 'field-size' key '%(key)s' of force_db_for_default_attachment_rules must "
+"be a '<model>.<field>' pair."
+msgstr ""
+
+#. module: fs_attachment
+#. odoo-python
+#: code:addons/fs_attachment/upgrades/19.0.1.1.3/post-migration.py:0
+msgid ""
+"The 'fs_attachment_environment' module is not available. It is required to "
+"preserve the server environment managed fields of 'fs.storage'. Make it "
+"available on the addons path before upgrading 'fs_attachment'."
+msgstr ""
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__fs_url
-#: model:ir.model.fields,help:fs_attachment.field_product_document__fs_url
 msgid "The URL to access the file from the filesystem storage."
 msgstr "访问文件系统的存储中文件的URL。"
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__internal_url
-#: model:ir.model.fields,help:fs_attachment.field_product_document__internal_url
 msgid "The URL to access the file from the server."
 msgstr "从服务器访问文件的URL。"
 
@@ -272,7 +295,6 @@ msgstr "force_db_for_default_attachment_rules 不是一个有效的 Python 字�
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__fs_filename
-#: model:ir.model.fields,help:fs_attachment.field_product_document__fs_filename
 msgid ""
 "The name of the file in the filesystem storage.To preserve the mimetype and "
 "the meaning of the filenamethe filename is computed from the name and the "
@@ -283,13 +305,11 @@ msgstr ""
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__fs_url_path
-#: model:ir.model.fields,help:fs_attachment.field_product_document__fs_url_path
 msgid "The path to access the file from the filesystem storage."
 msgstr "从文件系统存储访问文件的路径。"
 
 #. module: fs_attachment
 #: model:ir.model.fields,help:fs_attachment.field_ir_attachment__fs_storage_id
-#: model:ir.model.fields,help:fs_attachment.field_product_document__fs_storage_id
 msgid "The storage where the file is stored."
 msgstr "文件存储的位置。"
 
@@ -328,17 +348,12 @@ msgid ""
 "* images mimetypes (image/png, image/jpeg, ...) below 50KB are stored in "
 "database\n"
 "* application/javascript are stored in database whatever their size \n"
-"* text/css are stored in database whatever their size"
+"* text/css are stored in database whatever their size\n"
+"The rules can also be grouped by rule name: 'mimetype-size' for the mimetype "
+"rules above and 'field-size' with '<model>.<field>' keys (e.g. "
+"'ir.ui.menu.web_icon_data') to force the storage in database of the "
+"attachments of a specific binary field, whatever their mimetype."
 msgstr ""
-"当附件存储在外部存储时，存储可能会变慢。如果默认使用存储来存储Odoo附件，这可"
-"能会导致不良的用户体验，因为在Odoo的列表/看板视图中使用了小图像（128, 256）。"
-"我们希望它们能够快速读取。此字段允许强制将某些附件存储在Odoo数据库中。值是一"
-"个字典，其中键是配置的mimetype的开头，值是附件保留在数据库中的大小限制。0表示"
-"无限制。\n"
-"默认配置意味着：\n"
-"* 50KB以下的图像mimetypes（image/png，image/jpeg，...）存储在数据库中\n"
-"* 无论大小，application/javascript都存储在数据库中\n"
-"* 无论大小，text/css都存储在数据库中"
 
 #. module: fs_attachment
 #. odoo-python
@@ -347,6 +362,31 @@ msgid ""
 "You can't write on multiple attachments with different mimetypes at the same "
 "time."
 msgstr "你不能同时在具有不同mimetype的多个附件上进行写操作。"
+
+#~ msgid ""
+#~ "When storing attachments in an external storage, storage may be slow.If "
+#~ "the storage is used to store odoo attachments by default, this could lead "
+#~ "to a bad user experience since small images  (128, 256) are used in Odoo "
+#~ "in list / kanban views. We want them to be fast to read.This field allows "
+#~ "to force the store of some attachments in the odoo database. The value is "
+#~ "a dict Where the key is the beginning of the mimetype to configure and "
+#~ "the value is the limit in size below which attachments are kept in DB. 0 "
+#~ "means no limit.\n"
+#~ "Default configuration means:\n"
+#~ "* images mimetypes (image/png, image/jpeg, ...) below 50KB are stored in "
+#~ "database\n"
+#~ "* application/javascript are stored in database whatever their size \n"
+#~ "* text/css are stored in database whatever their size"
+#~ msgstr ""
+#~ "当附件存储在外部存储时，存储可能会变慢。如果默认使用存储来存储Odoo附件，这"
+#~ "可能会导致不良的用户体验，因为在Odoo的列表/看板视图中使用了小图像（128, "
+#~ "256）。我们希望它们能够快速读取。此字段允许强制将某些附件存储在Odoo数据库"
+#~ "中。值是一个字典，其中键是配置的mimetype的开头，值是附件保留在数据库中的大"
+#~ "小限制。0表示无限制。\n"
+#~ "默认配置意味着：\n"
+#~ "* 50KB以下的图像mimetypes（image/png，image/jpeg，...）存储在数据库中\n"
+#~ "* 无论大小，application/javascript都存储在数据库中\n"
+#~ "* 无论大小，text/css都存储在数据库中"
 
 #~ msgid "Field"
 #~ msgstr "字段"
