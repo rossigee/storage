@@ -31,8 +31,7 @@ class TestFSAttachmentMinio(TestFSAttachmentMinioCommon):
                 "/fs_x_sendfile/http/localhost:9000/"
                 "test-bucket/dir/sub/fake_minio_file.txt?"
             ),
-            "The presigned URL should contain the path and query parameters. "
-            f"({url})",
+            f"The presigned URL should contain the path and query parameters. ({url})",
         )
 
     def test_get_x_sendfile_path_minio_signed_with_prefix(self):
@@ -51,8 +50,7 @@ class TestFSAttachmentMinio(TestFSAttachmentMinioCommon):
                 "/fs_x_sendfile/http/localhost:9000/"
                 "test-bucket/test-prefix/dir/sub/fake_minio_file.txt?"
             ),
-            "The presigned URL should include the directory prefix. "
-            f"({url})",
+            f"The presigned URL should include the directory prefix. ({url})",
         )
 
     def test_is_minio_storage(self):
